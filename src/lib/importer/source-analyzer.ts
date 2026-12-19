@@ -89,9 +89,47 @@ export interface ReactSourceSignal {
   sourceExcerpt: string;
 }
 
+function prioritizeSourcePaths(project: ImportedProjectArchive): string[] {
+  const sourceFiles = project.files.filter((file) => /\.(tsx?|jsx?)$/i.test(file.path) && file.text);
+  const byPath = new Map(sourceFiles.map((file) => [file.path, file]));
+  const extensions = ["", ".tsx", ".ts", ".jsx", ".js", "/index.tsx", "/index.ts", "/index.jsx", "/index.js"];
+  const resolveImport = (from: string, specifier: string): string | undefined => {
+    if (!specifier.startsWith(".") && !specifier.startsWith("@/") && !specifier.startsWith("~/")) return undefined;
+    const base = specifier.startsWith("@/") ? "src/" + specifier.slice(2)
+      : specifier.startsWith("~/") ? "src/" + specifier.slice(2)
+      : from.split("/").slice(0, -1).concat(specifier.split("/")).join("/");
+    const parts: string[] = [];
+    for (const part of base.split("/")) {
+      if (!part || part === ".") continue;
+      if (part === "..") parts.pop();
+      else parts.push(part);
+    }
+    const normalized = parts.join("/");
+    return extensions.map((extension) => normalized + extension).find((candidate) => byPath.has(candidate));
+  };
+  const queue = [...project.inspection.entryCandidates];
+  const visited = new Set<string>();
+  const ordered: string[] = [];
+  while (queue.length && ordered.length < 250) {
+    const current = queue.shift()!;
+    const file = byPath.get(current);
+    if (!file || visited.has(current)) continue;
+    visited.add(current);
+    ordered.push(current);
+    const imports = file.text?.matchAll(/(?:from\s*|import\s*\(|require\s*\()\s*["']([^"']+)["']/g) || [];
+    for (const match of imports) {
+      const resolved = resolveImport(current, match[1]);
+      if (resolved && !visited.has(resolved)) queue.push(resolved);
+    }
+  }
+  for (const file of sourceFiles) if (!visited.has(file.path)) ordered.push(file.path);
+  return ordered;
+}
+
 /** Static signal extraction only. This does not compile or execute imported React code. */
 export function analyzeReactSources(project: ImportedProjectArchive): ReactSourceSignal[] {
-  const entryPriority = new Map(project.inspection.entryCandidates.map((path, index) => [path, index]));
+  const priority = prioritizeSourcePaths(project);
+  const entryPriority = new Map(priority.map((path, index) => [path, index]));
   return project.files
     .filter((file) => /\.(tsx?|jsx?)$/i.test(file.path) && file.text)
     .sort((a, b) => (entryPriority.get(a.path) ?? 1_000) - (entryPriority.get(b.path) ?? 1_000))
