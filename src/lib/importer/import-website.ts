@@ -54,7 +54,7 @@ function resolveLocalImageAssets(elements: ImportedElement[], project: ImportedP
       asset.path.split("/").pop() === clean.split("/").pop(),
     );
     if (!match || match.size > 4 * 1024 * 1024) return undefined;
-    return `data:${mimeType(match.path)};base64,${toBase64(match.bytes)}`;
+    return `webeazy-asset:${match.path}`;
   };
   const visit = (element: ImportedElement) => {
     const original = element.attributes.src;
@@ -69,6 +69,22 @@ function resolveLocalImageAssets(elements: ImportedElement[], project: ImportedP
     element.children.forEach(visit);
   };
   elements.forEach(visit);
+}
+
+function embedResolvedAssets(document: ImportTranslationResult["document"], project: ImportedProjectArchive): void {
+  const assets = new Map(project.files.map((file) => [file.path, file]));
+  for (const node of Object.values(document.nodes)) {
+    if (node.type !== "image" || typeof node.props.src !== "string") continue;
+    const marker = node.props.src;
+    if (!marker.startsWith("webeazy-asset:")) continue;
+    const asset = assets.get(marker.slice("webeazy-asset:".length));
+    if (!asset || asset.size > 4 * 1024 * 1024) {
+      node.props.originalSrc = marker.slice("webeazy-asset:".length);
+      node.props.src = "";
+      continue;
+    }
+    node.props.src = `data:${mimeType(asset.path)};base64,${toBase64(asset.bytes)}`;
+  }
 }
 
 /** Imports a ZIP without executing its JavaScript, package scripts, or dependencies. */
