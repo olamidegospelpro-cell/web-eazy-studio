@@ -45,7 +45,7 @@ function findEndRecord(bytes: Uint8Array): number {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const start = Math.max(0, bytes.length - 65_557);
   for (let offset = bytes.length - 22; offset >= start; offset--) {
-    if (u32(view, offset) === EOCD_SIGNATURE) return offset;
+    if (u32(view, offset) === EOCD_SIGNATURE && offset + 22 + u16(view, offset + 20) === bytes.length) return offset;
   }
   throw new Error("This file is not a valid ZIP archive.");
 }
