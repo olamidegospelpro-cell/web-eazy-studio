@@ -54,16 +54,46 @@ export function validateProjectPath(rawPath: string): string {
   return normalized;
 }
 
-function detectFramework(packageJson: Record<string, unknown>): ProjectInspectionReport["framework"] {
-  const deps = {
-    ...(packageJson.dependencies as Record<string, string> | undefined),
-    ...(packageJson.devDependencies as Record<string, string> | undefined),
+type PackageManifest = {
+  name?: string;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+};
+
+export function inspectPackageManifest(input: unknown): {
+  projectName: string;
+  framework: ProjectInspectionReport["framework"];
+  dependencies: string[];
+  warnings: string[];
+} {
+  const schema = z.object({
+    name: z.string().optional(),
+    dependencies: z.record(z.string(), z.string()).optional(),
+    devDependencies: z.record(z.string(), z.string()).optional(),
+  }).passthrough();
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      projectName: "Imported website",
+      framework: "unknown",
+      dependencies: [],
+      warnings: ["package.json could not be parsed as a supported manifest."],
+    };
+  }
+  const manifest = parsed.data as PackageManifest;
+  const deps = { ...manifest.dependencies, ...manifest.devDependencies };
+  const names = Object.keys(deps).sort();
+  const framework: ProjectInspectionReport["framework"] =
+    deps.next ? "next" :
+    deps["@remix-run/react"] ? "remix" :
+    deps.vite && deps.react ? "vite-react" :
+    deps.react ? "react" : "unknown";
+  return {
+    projectName: manifest.name?.trim().slice(0, 120) || "Imported website",
+    framework,
+    dependencies: names.slice(0, 150),
+    warnings: names.length > 150 ? ["Dependency list was shortened for import analysis."] : [],
   };
-  if (deps.next) return "next";
-  if (deps["@remix-run/react"]) return "remix";
-  if (deps.vite && deps.react) return "vite-react";
-  if (deps.react) return "react";
-  return "unknown";
 }
 
 export function inspectProjectFiles(input: unknown, packageManifest?: unknown): ProjectInspectionReport {
@@ -117,3 +147,36 @@ export function inspectProjectFiles(input: unknown, packageManifest?: unknown): 
   } else {
     warnings.push("package.json was found, but its contents were not supplied for manifest analysis.");
   }
+
+  const hasTypeScript = sourceFiles.some((path) => /\.tsx?$/i.test(path));
+  const hasJavaScript = sourceFiles.some((path) => /\.jsx?$/i.test(path));
+  const language: ProjectInspectionReport["language"] =
+    hasTypeScript && hasJavaScript ? "mixed" :
+    hasTypeScript ? "typescript" :
+    hasJavaScript ? "javascript" : "unknown";
+  const preferredEntries = [
+    "src/main.tsx", "src/main.jsx", "src/index.tsx", "src/index.jsx",
+    "src/App.tsx", "src/App.jsx", "app/page.tsx", "pages/index.tsx",
+    "src/routes/index.tsx", "index.html", "src/main.ts", "src/index.js",
+  ];
+  const entryCandidates = [
+    ...preferredEntries.filter((path) => seen.has(path)),
+    ...sourceFiles.filter((path) => /(^|\/)(main|index|app|page)\.(tsx?|jsx?)$/i.test(path)),
+  ].filter((path, index, all) => all.indexOf(path) === index).slice(0, 40);
+
+  return {
+    projectName,
+    packageManager,
+    framework,
+    language,
+    entryCandidates,
+    sourceFiles,
+    styleFiles,
+    assetFiles,
+    routeFiles,
+    dependencies,
+    warnings,
+    fileCount: files.length,
+    totalBytes,
+  };
+}
