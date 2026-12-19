@@ -37,7 +37,7 @@ const styleExtensions = /\.(css|scss|sass|less)$/i;
 const assetExtensions = /\.(png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|mp4|webm|mp3|wav)$/i;
 
 export function validateProjectPath(rawPath: string): string {
-  if (rawPath.includes("\\0") || rawPath.includes("\\\\")) {
+  if (rawPath.includes("\0") || rawPath.includes("\\")) {
     throw new Error("Project contains an invalid file path.");
   }
   const normalized = rawPath.replace(/^\.\//, "");
@@ -66,7 +66,7 @@ function detectFramework(packageJson: Record<string, unknown>): ProjectInspectio
   return "unknown";
 }
 
-export function inspectProjectFiles(input: unknown): ProjectInspectionReport {
+export function inspectProjectFiles(input: unknown, packageManifest?: unknown): ProjectInspectionReport {
   const files = z.array(projectFileSchema).max(IMPORT_LIMITS.maxFiles).parse(input);
   const seen = new Set<string>();
   let totalBytes = 0;
@@ -87,7 +87,7 @@ export function inspectProjectFiles(input: unknown): ProjectInspectionReport {
 
   const paths = [...seen];
   const packagePath = paths.find((path) => path === "package.json");
-  const packageRecord = files.find((file) => file.path === packagePath);
+  const packageRecord = files.find((file) => validateProjectPath(file.path) === packagePath);
   const packageManager: ProjectInspectionReport["packageManager"] =
     paths.some((path) => path === "pnpm-lock.yaml") ? "pnpm" :
     paths.some((path) => path === "yarn.lock") ? "yarn" :
