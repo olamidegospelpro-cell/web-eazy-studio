@@ -48,8 +48,8 @@ export function validateProjectPath(rawPath: string): string {
   if (segments.some((segment) => forbiddenSegments.has(segment))) {
     throw new Error("Project contains a path traversal entry.");
   }
-  if (segments.some((segment) => segment.startsWith(".") && segment !== ".well-known")) {
-    throw new Error("Hidden configuration and metadata paths are not accepted by this import stage.");
+  if (segments.some((segment) => segment === ".git" || segment === "node_modules" || /^\.env(?:\.|$)/i.test(segment))) {
+    throw new Error("Git internals, dependencies, and environment-secret files are not accepted in imported projects.");
   }
   return normalized;
 }
