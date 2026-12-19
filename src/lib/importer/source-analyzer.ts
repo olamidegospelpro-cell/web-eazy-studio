@@ -91,7 +91,7 @@ export interface ReactSourceSignal {
 
 function prioritizeSourcePaths(project: ImportedProjectArchive): string[] {
   const sourceFiles = project.files.filter((file) => /\.(tsx?|jsx?)$/i.test(file.path) && file.text);
-  const byPath = new Map(sourceFiles.map((file) => [file.path, file]));
+  const byPath = new Map<string, (typeof sourceFiles)[number]>(sourceFiles.map((file) => [file.path, file] as const));
   const extensions = ["", ".tsx", ".ts", ".jsx", ".js", "/index.tsx", "/index.ts", "/index.jsx", "/index.js"];
   const resolveImport = (from: string, specifier: string): string | undefined => {
     if (!specifier.startsWith(".") && !specifier.startsWith("@/") && !specifier.startsWith("~/")) return undefined;
@@ -129,7 +129,7 @@ function prioritizeSourcePaths(project: ImportedProjectArchive): string[] {
 /** Static signal extraction only. This does not compile or execute imported React code. */
 export function analyzeReactSources(project: ImportedProjectArchive): ReactSourceSignal[] {
   const priority = prioritizeSourcePaths(project);
-  const entryPriority = new Map(priority.map((path, index) => [path, index]));
+  const entryPriority = new Map<string, number>(priority.map((path, index) => [path, index] as const));
   return project.files
     .filter((file) => /\.(tsx?|jsx?)$/i.test(file.path) && file.text)
     .sort((a, b) => (entryPriority.get(a.path) ?? 1_000) - (entryPriority.get(b.path) ?? 1_000))
