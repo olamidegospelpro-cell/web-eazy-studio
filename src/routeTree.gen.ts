@@ -15,6 +15,7 @@ import { Route as DesignSystemRouteImport } from './routes/design-system'
 import { Route as EditorRouteImport } from './routes/editor'
 import { Route as PluginsRouteImport } from './routes/plugins'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as ApiWebeazyImportRouteImport } from './routes/api/webeazy-import'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +47,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiWebeazyImportRoute = ApiWebeazyImportRouteImport.update({
+  id: '/api/webeazy-import',
+  path: '/api/webeazy-import',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -54,6 +60,7 @@ export interface FileRoutesByFullPath {
   '/editor': typeof EditorRoute
   '/plugins': typeof PluginsRoute
   '/settings': typeof SettingsRoute
+  '/api/webeazy-import': typeof ApiWebeazyImportRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -62,6 +69,7 @@ export interface FileRoutesByTo {
   '/editor': typeof EditorRoute
   '/plugins': typeof PluginsRoute
   '/settings': typeof SettingsRoute
+  '/api/webeazy-import': typeof ApiWebeazyImportRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -86,6 +94,7 @@ export interface FileRouteTypes {
     | '/editor'
     | '/plugins'
     | '/settings'
+    | '/api/webeazy-import'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -95,6 +104,7 @@ export interface RootRouteChildren {
   EditorRoute: typeof EditorRoute
   PluginsRoute: typeof PluginsRoute
   SettingsRoute: typeof SettingsRoute
+  ApiWebeazyImportRoute: typeof ApiWebeazyImportRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -141,6 +151,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/webeazy-import': {
+      id: '/api/webeazy-import'
+      path: '/api/webeazy-import'
+      fullPath: '/api/webeazy-import'
+      preLoaderRoute: typeof ApiWebeazyImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -151,6 +168,7 @@ const rootRouteChildren: RootRouteChildren = {
   EditorRoute: EditorRoute,
   PluginsRoute: PluginsRoute,
   SettingsRoute: SettingsRoute,
+  ApiWebeazyImportRoute: ApiWebeazyImportRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
