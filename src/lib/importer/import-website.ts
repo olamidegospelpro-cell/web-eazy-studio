@@ -72,7 +72,7 @@ function resolveLocalImageAssets(elements: ImportedElement[], project: ImportedP
 }
 
 function embedResolvedAssets(document: ImportTranslationResult["document"], project: ImportedProjectArchive): void {
-  const assets = new Map(project.files.map((file) => [file.path, file]));
+  const assets = new Map<string, ImportedProjectArchive["files"][number]>(project.files.map((file) => [file.path, file] as const));
   let embeddedBytes = 0;
   for (const node of Object.values(document.nodes)) {
     if (node.type !== "image" || typeof node.props.src !== "string") continue;
