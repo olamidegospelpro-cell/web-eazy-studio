@@ -86,7 +86,8 @@ export async function importWebsiteZip(file: File): Promise<ProjectImportResult>
   } else {
     throw new Error("No HTML page or React/JavaScript source files were found. Include index.html or the src/app source folder.");
   }
-  resolveLocalImageAssets(elements as ImportedElement[], project);\n  const translated = translateImportedTree(elements);
+  resolveLocalImageAssets(elements as ImportedElement[], project);
+  const translated = translateImportedTree(elements);
   if (translated.report.total === 0) throw new Error("The importer did not find any usable page elements.");
   return { ...translated, project, mode };
 }
