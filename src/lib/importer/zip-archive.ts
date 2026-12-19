@@ -125,6 +125,11 @@ export async function readProjectZip(file: File): Promise<ImportedProjectArchive
     if (u32(view, localOffset) !== LOCAL_SIGNATURE) throw new Error(`Invalid local ZIP header: ${path}`);
     const localNameLength = u16(view, localOffset + 26);
     const localExtraLength = u16(view, localOffset + 28);
+    const localNameStart = localOffset + 30;
+    if (localNameStart + localNameLength > bytes.length) throw new Error(`ZIP local filename is truncated: ${path}`);
+    const localNameBytes = bytes.subarray(localNameStart, localNameStart + localNameLength);
+    const localName = (flags & 0x800) ? decoder.decode(localNameBytes) : new TextDecoder("windows-1252").decode(localNameBytes);
+    if (localName !== rawPath) throw new Error(`ZIP central and local filenames do not match: ${path}`);
     const dataStart = localOffset + 30 + localNameLength + localExtraLength;
     const dataEnd = dataStart + compressedSize;
     if (dataEnd > bytes.length) throw new Error(`ZIP data is truncated: ${path}`);
