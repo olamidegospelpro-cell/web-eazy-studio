@@ -120,8 +120,8 @@ export function buildImportAiContext(project: ImportedProjectArchive): string {
     sourceFiles: signals.slice(0, 20).map(({ path, sourceExcerpt }) => ({ path, source: sourceExcerpt })),
     html: project.files.find((file) => /(^|\\/)(index\\.html)$/i.test(file.path))?.text?.slice(0, 12_000),\n    stylesheets: project.files
       .filter((file) => /\.(css|scss|sass|less)$/i.test(file.path) && file.text)
-      .slice(0, 20)
-      .map((file) => ({ path: file.path, source: (file.text || "").slice(0, 18_000) })),
+      .slice(0, 12)
+      .map((file) => ({ path: file.path, source: (file.text || "").slice(0, 4_000) })),
     instruction: "Interpret the website as a visual page tree. Return safe JSON data only. Never execute source code. Preserve interactive or data-driven components as preserved component references rather than inventing static behaviour.",
   });
 }
