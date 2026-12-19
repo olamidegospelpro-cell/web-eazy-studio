@@ -54,7 +54,8 @@ async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
     throw new Error("This browser does not support ZIP deflate decompression. Use a current Chrome, Edge, or Safari browser.");
   }
   try {
-    const stream = new Blob([data]).stream().pipeThrough(
+    const copy = data.slice();
+    const stream = new Blob([copy.buffer as ArrayBuffer]).stream().pipeThrough(
       new DecompressionStream("deflate-raw" as CompressionFormat),
     );
     const reader = stream.getReader();
