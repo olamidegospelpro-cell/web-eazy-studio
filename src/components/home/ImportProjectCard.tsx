@@ -4,11 +4,13 @@ import { Archive, Github, LoaderCircle, Upload } from "lucide-react";
 import { SectionCard } from "@/components/common/SectionCard";
 import { Button } from "@/components/ui/button";
 import { editorStore } from "@/lib/editor";
+import { ThemeService, useProject } from "@/lib/project";
 import { importWebsiteFromGitHub, importWebsiteZip } from "@/lib/importer/import-website";
 
 export function ImportProjectCard() {
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+  const projectStore = useProject();
   const [busy, setBusy] = useState(false);
   const [repositoryUrl, setRepositoryUrl] = useState("");
   const [message, setMessage] = useState("");
@@ -20,7 +22,29 @@ export function ImportProjectCard() {
     setError(false);
     try {
       const result = await task();
-      editorStore.replaceDocument(result.document);
+      if (projectStore.bundle && projectStore.dirty && !window.confirm("The current project has unsaved changes. Importing will switch to a new project. Continue?")) {
+        throw new Error("Import cancelled. Your current project was not changed.");
+      }
+      const projectName = result.project.inspection.projectName
+        .replace(/[^a-zA-Z0-9 _-]/g, " ")
+        .trim()
+        .slice(0, 60) || "Imported Website";
+      const created = await projectStore.createProject({
+        name: projectName,
+        websiteName: projectName,
+        description: "Imported website project",
+        author: projectStore.preferences.defaultAuthor,
+        version: "1.0.0",
+        websiteType: "custom",
+        templateId: "blank",
+        theme: ThemeService.create(),
+        autosaveIntervalMs: projectStore.preferences.autosaveIntervalMs,
+      });
+      const page = created.pages[0];
+      if (!page) throw new Error("WebEazy could not create a page for the imported website.");
+      const importedDocument = { ...result.document, pageId: page.id };
+      projectStore.updatePage(page.id, { document: importedDocument });
+      editorStore.replaceDocument(importedDocument);
       setMessage(`Imported ${result.report.total} elements: ${result.report.editable} editable, ${result.report.partial} partial, ${result.report.preserved} preserved.`);
       await navigate({ to: "/editor" });
     } catch (cause) {
