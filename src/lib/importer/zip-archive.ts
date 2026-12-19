@@ -21,7 +21,6 @@ export interface ImportedProjectArchive {
 }
 
 const decoder = new TextDecoder("utf-8", { fatal: true });
-const encoder = new TextEncoder();
 const EOCD_SIGNATURE = 0x06054b50;
 const CENTRAL_SIGNATURE = 0x02014b50;
 const LOCAL_SIGNATURE = 0x04034b50;
@@ -143,19 +142,24 @@ export async function readProjectZip(file: File): Promise<ImportedProjectArchive
     files.push(fileRecord);
   }
 
-  const inspection = inspectProjectFiles(files.map(({ path, size }) => ({ path, size })),
-    files.find((item) => item.path === "package.json")?.text
-      ? JSON.parse(files.find((item) => item.path === "package.json")!.text!)
-      : undefined);
-  const htmlEntry = files.find((item) => item.path.toLowerCase() === "index.html" && item.text)?.text;
-  return {
-    files,
-    inspection,
-    packageManifest: files.find((item) => item.path === "package.json")?.text
-      ? JSON.parse(files.find((item) => item.path === "package.json")!.text!)
-      : undefined,
-    htmlEntry,
-  };
+  // Strip the common single top-level folder that many ZIP exporters add.
+  const firstSegments = files.map((item) => item.path.split("/")[0]);
+  const wrapper = firstSegments.length > 0 && firstSegments.every((segment) => segment === firstSegments[0])
+    && files.every((item) => item.path.includes("/")) ? firstSegments[0] : undefined;
+  const normalizedFiles = wrapper
+    ? files.map((item) => ({ ...item, path: item.path.slice(wrapper.length + 1) }))
+    : files;
+  const manifestText = normalizedFiles.find((item) => item.path === "package.json")?.text;
+  let packageManifest: Record<string, unknown> | undefined;
+  if (manifestText) {
+    try { packageManifest = JSON.parse(manifestText) as Record<string, unknown>; }
+    catch { throw new Error("package.json is not valid JSON."); }
+  }
+  const inspection = inspectProjectFiles(normalizedFiles.map(({ path, size }) => ({ path, size })), packageManifest);
+  const htmlCandidates = ["index.html", "dist/index.html", "build/index.html", "public/index.html"];
+  const htmlEntry = htmlCandidates.map((path) => normalizedFiles.find((item) => item.path.toLowerCase() === path))
+    .find((item) => item?.text)?.text;
+  return { files: normalizedFiles, inspection, packageManifest, htmlEntry };
 }
 
 export function readImportedTextFile(project: ImportedProjectArchive, path: string): string | undefined {
