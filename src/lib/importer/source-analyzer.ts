@@ -21,7 +21,7 @@ function parseInlineStyle(value: string): Record<string, string> {
   return styles;
 }
 
-function convertElement(element: Element, state: { count: number }, depth: number): ImportedElement | null {
+function convertElement(element: Element, state: { count: number }, depth: number, sourceFile: string): ImportedElement | null {
   if (depth > MAX_TREE_DEPTH || state.count >= MAX_TREE_NODES) return null;
   const tag = element.tagName.toLowerCase();
   if (["script", "style", "noscript", "meta", "link", "head"].includes(tag)) return null;
@@ -43,7 +43,7 @@ function convertElement(element: Element, state: { count: number }, depth: numbe
   }
   const children: ImportedElement[] = [];
   for (const child of Array.from(element.children)) {
-    const converted = convertElement(child, state, depth + 1);
+    const converted = convertElement(child, state, depth + 1, sourceFile);
     if (converted) children.push(converted);
   }
   const directText = Array.from(element.childNodes)
@@ -57,13 +57,13 @@ function convertElement(element: Element, state: { count: number }, depth: numbe
     attributes,
     styles: parseInlineStyle(element.getAttribute("style") || ""),
     children,
-    sourceFile: "index.html",
+    sourceFile,
     hasInteractions,
   };
 }
 
 /** Converts static HTML into safe editor data. Scripts are never executed. */
-export function htmlToImportedTree(html: string): ImportedElement[] {
+export function htmlToImportedTree(html: string, sourceFile = "index.html"): ImportedElement[] {
   if (typeof DOMParser === "undefined") throw new Error("HTML parsing is unavailable in this browser.");
   if (html.length > 2 * 1024 * 1024) throw new Error("HTML entry file exceeds the 2 MB parsing limit.");
   const parsed = new DOMParser().parseFromString(html, "text/html");
@@ -71,7 +71,7 @@ export function htmlToImportedTree(html: string): ImportedElement[] {
   const roots: ImportedElement[] = [];
   const body = parsed.body;
   for (const element of Array.from(body.children)) {
-    const converted = convertElement(element, state, 0);
+    const converted = convertElement(element, state, 0, sourceFile);
     if (converted) roots.push(converted);
   }
   if (!roots.length) throw new Error("No usable page structure was found in index.html.");
@@ -107,7 +107,7 @@ export function analyzeReactSources(project: ImportedProjectArchive): ReactSourc
         hasEventHandlers: /\bon[A-Z][A-Za-z]+\s*=|addEventListener\s*\(/.test(source),
         hasForms: /<form\b|useForm\s*\(/i.test(source),
         hasDynamicRendering: /\b(useState|useEffect|useMemo|useContext|useReducer)\s*\(|\{\s*[A-Za-z_$][\w$]*(?:\.[\w$]+)?\s*\}/.test(source),
-        sourceExcerpt: source.slice(0, 18_000),
+        sourceExcerpt: source.slice(0, 6_000),
       };
     });
 }
@@ -118,7 +118,7 @@ export function buildImportAiContext(project: ImportedProjectArchive): string {
     project: project.inspection,
     sourceSignals: signals.map(({ sourceExcerpt, ...signal }) => signal),
     sourceFiles: signals.slice(0, 20).map(({ path, sourceExcerpt }) => ({ path, source: sourceExcerpt })),
-    stylesheets: project.files
+    html: project.files.find((file) => /(^|\\/)(index\\.html)$/i.test(file.path))?.text?.slice(0, 12_000),\n    stylesheets: project.files
       .filter((file) => /\.(css|scss|sass|less)$/i.test(file.path) && file.text)
       .slice(0, 20)
       .map((file) => ({ path: file.path, source: (file.text || "").slice(0, 18_000) })),
