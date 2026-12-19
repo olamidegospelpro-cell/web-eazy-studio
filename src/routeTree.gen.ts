@@ -79,13 +79,14 @@ export interface FileRoutesById {
   '/editor': typeof EditorRoute
   '/plugins': typeof PluginsRoute
   '/settings': typeof SettingsRoute
+  '/api/webeazy-import': typeof ApiWebeazyImportRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/about' | '/design-system' | '/editor' | '/plugins' | '/settings'
+    '/' | '/about' | '/design-system' | '/editor' | '/plugins' | '/settings' | '/api/webeazy-import'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about' | '/design-system' | '/editor' | '/plugins' | '/settings'
+  to: '/' | '/about' | '/design-system' | '/editor' | '/plugins' | '/settings' | '/api/webeazy-import'
   id:
     | '__root__'
     | '/'
