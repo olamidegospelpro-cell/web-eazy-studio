@@ -21,6 +21,7 @@ import { NewProjectWizard } from "@/components/project/wizard/NewProjectWizard";
 import { RecentProjectsPanel } from "@/components/project/RecentProjectsPanel";
 import { Surface } from "@/components/ds/cards";
 import { TemplateService, useProject } from "@/lib/project";
+import { ImportProjectCard } from "@/components/home/ImportProjectCard";
 
 export function HomeScreen() {
   const store = useProject();
@@ -50,7 +51,7 @@ export function HomeScreen() {
       />
 
       <div className="grid gap-8 px-8 py-8">
-        <section className="grid gap-4 sm:grid-cols-2">
+        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <SectionCard>
             <div className="flex items-start gap-3">
               <div className="rounded-md bg-brand/10 p-2 text-brand">
@@ -89,6 +90,7 @@ export function HomeScreen() {
               </div>
             </div>
           </SectionCard>
+          <ImportProjectCard />
         </section>
 
         <section>
