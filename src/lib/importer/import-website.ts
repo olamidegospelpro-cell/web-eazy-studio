@@ -1,4 +1,4 @@
-import { translateImportedTree, type ImportTranslationResult } from "./translate-imported-tree";
+import { translateImportedTree, type ImportedElement, type ImportTranslationResult } from "./translate-imported-tree";
 import { buildImportAiContext, htmlToImportedTree } from "./source-analyzer";
 import { readProjectZip, type ImportedProjectArchive } from "./zip-archive";
 
@@ -25,6 +25,52 @@ async function interpretReactProject(project: ImportedProjectArchive): Promise<u
   return payload.elements;
 }
 
+
+function mimeType(path: string): string {
+  const extension = path.split(".").pop()?.toLowerCase();
+  const types: Record<string, string> = {
+    png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif",
+    webp: "image/webp", avif: "image/avif", svg: "image/svg+xml", ico: "image/x-icon",
+  };
+  return types[extension || ""] || "application/octet-stream";
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunkSize = 32_768;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function resolveLocalImageAssets(elements: ImportedElement[], project: ImportedProjectArchive): void {
+  const assets = project.files.filter((file) => /\.(png|jpe?g|gif|webp|avif|svg|ico)$/i.test(file.path));
+  const resolve = (source: string): string | undefined => {
+    if (/^(https?:|data:image\/|blob:|\/\/)/i.test(source)) return source;
+    const clean = decodeURIComponent(source.split(/[?#]/)[0]).replace(/^\.\//, "").replace(/^\/+/, "");
+    const match = assets.find((asset) =>
+      asset.path === clean || asset.path.endsWith("/" + clean) ||
+      asset.path.split("/").pop() === clean.split("/").pop(),
+    );
+    if (!match || match.size > 4 * 1024 * 1024) return undefined;
+    return `data:${mimeType(match.path)};base64,${toBase64(match.bytes)}`;
+  };
+  const visit = (element: ImportedElement) => {
+    const original = element.attributes.src;
+    if (original) {
+      const resolved = resolve(original);
+      if (resolved) element.attributes.src = resolved;
+      else if (!/^(https?:|data:image\/|blob:|\/\/)/i.test(original)) {
+        element.attributes["data-original-src"] = original;
+        element.attributes.src = "";
+      }
+    }
+    element.children.forEach(visit);
+  };
+  elements.forEach(visit);
+}
+
 /** Imports a ZIP without executing its JavaScript, package scripts, or dependencies. */
 export async function importWebsiteZip(file: File): Promise<ProjectImportResult> {
   const project = await readProjectZip(file);
@@ -40,7 +86,7 @@ export async function importWebsiteZip(file: File): Promise<ProjectImportResult>
   } else {
     throw new Error("No HTML page or React/JavaScript source files were found. Include index.html or the src/app source folder.");
   }
-  const translated = translateImportedTree(elements);
+  resolveLocalImageAssets(elements as ImportedElement[], project);\n  const translated = translateImportedTree(elements);
   if (translated.report.total === 0) throw new Error("The importer did not find any usable page elements.");
   return { ...translated, project, mode };
 }
