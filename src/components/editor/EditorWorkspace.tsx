@@ -308,7 +308,20 @@ function CanvasNode({
           {String(node.props.text ?? "Button")}
         </button>
       ) : (
-        <p className="text-sm text-muted-foreground">{String(node.props.text ?? node.name)}</p>
+        <div className="space-y-2">
+          {(node.props.text ?? node.props.textPreview) ? (
+            <p className="text-sm text-muted-foreground">{String(node.props.text ?? node.props.textPreview)}</p>
+          ) : null}
+          {node.childIds.map((childId) => (
+            <CanvasNode
+              key={childId}
+              id={childId}
+              nodes={nodes}
+              selected={selected}
+              onSelect={onSelect}
+            />
+          ))}
+        </div>
       )}
     </div>
   );
