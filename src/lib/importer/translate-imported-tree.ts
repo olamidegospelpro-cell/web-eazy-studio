@@ -51,13 +51,14 @@ export interface ImportTranslationResult {
 }
 
 const sectionTags = new Set(["section", "main", "header", "footer", "nav", "article", "aside"]);
-const textTags = new Set(["p", "span", "label", "small", "strong", "em", "blockquote", "li"]);
+const textTags = new Set(["p", "span", "label", "small", "strong", "em", "blockquote", "dt", "dd"]);
+const containerTags = new Set(["ul", "ol", "li", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "figure", "figcaption", "form", "fieldset", "details", "summary", "dl"]);
 const headingTags = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
 
 function mapTag(tag: string): EditorNodeType {
   const normalized = tag.toLowerCase();
   if (sectionTags.has(normalized)) return "section";
-  if (normalized === "div") return "container";
+  if (normalized === "div" || containerTags.has(normalized)) return "container";
   if (headingTags.has(normalized)) return "heading";
   if (textTags.has(normalized)) return "text";
   if (normalized === "img" || normalized === "picture") return "image";
@@ -72,7 +73,7 @@ function classify(element: ImportedElement, type: EditorNodeType): { classificat
     return { classification: "PARTIAL", reason: "Interactive behaviour needs source-component preservation; visual properties may be editable." };
   }
   if (type === "custom") {
-    return { classification: "PRESERVED", reason: "Element has no direct native canvas equivalent; retain its source reference for later component handling." };
+    return { classification: "PARTIAL", reason: "Custom element is represented as a placeholder with source traceability; its original runtime is not executed or recreated." };
   }
   if (type === "image" && !element.attributes.src) {
     return { classification: "PARTIAL", reason: "Image source is missing or unresolved." };
