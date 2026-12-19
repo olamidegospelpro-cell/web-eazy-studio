@@ -73,16 +73,18 @@ function resolveLocalImageAssets(elements: ImportedElement[], project: ImportedP
 
 function embedResolvedAssets(document: ImportTranslationResult["document"], project: ImportedProjectArchive): void {
   const assets = new Map(project.files.map((file) => [file.path, file]));
+  let embeddedBytes = 0;
   for (const node of Object.values(document.nodes)) {
     if (node.type !== "image" || typeof node.props.src !== "string") continue;
     const marker = node.props.src;
     if (!marker.startsWith("webeazy-asset:")) continue;
     const asset = assets.get(marker.slice("webeazy-asset:".length));
-    if (!asset || asset.size > 4 * 1024 * 1024) {
+    if (!asset || asset.size > 4 * 1024 * 1024 || embeddedBytes + asset.size > 16 * 1024 * 1024) {
       node.props.originalSrc = marker.slice("webeazy-asset:".length);
       node.props.src = "";
       continue;
     }
+    embeddedBytes += asset.size;
     node.props.src = `data:${mimeType(asset.path)};base64,${toBase64(asset.bytes)}`;
   }
 }
