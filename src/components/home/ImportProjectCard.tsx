@@ -1,27 +1,27 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Archive, LoaderCircle, Upload } from "lucide-react";
+import { Archive, Github, LoaderCircle, Upload } from "lucide-react";
 import { SectionCard } from "@/components/common/SectionCard";
 import { Button } from "@/components/ui/button";
 import { editorStore } from "@/lib/editor";
-import { importWebsiteZip, importedProjectSummary } from "@/lib/importer/import-website";
+import { importWebsiteFromGitHub, importWebsiteZip } from "@/lib/importer/import-website";
 
 export function ImportProjectCard() {
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  const [repositoryUrl, setRepositoryUrl] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
 
-  const importFile = async (file?: File) => {
-    if (!file) return;
+  const finishImport = async (task: () => ReturnType<typeof importWebsiteZip>) => {
     setBusy(true);
-    setMessage("Reading and inspecting project archive…");
+    setMessage("Inspecting project and building the editable page…");
     setError(false);
     try {
-      const result = await importWebsiteZip(file);
+      const result = await task();
       editorStore.replaceDocument(result.document);
-      setMessage(`Imported ${result.report.total} elements. ${result.report.editable} editable, ${result.report.partial} partial, ${result.report.preserved} preserved. Opening canvas…`);
+      setMessage(`Imported ${result.report.total} elements: ${result.report.editable} editable, ${result.report.partial} partial, ${result.report.preserved} preserved.`);
       await navigate({ to: "/editor" });
     } catch (cause) {
       setError(true);
@@ -41,7 +41,7 @@ export function ImportProjectCard() {
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-semibold">Import a website</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            Import a React, TypeScript, or static HTML project from a ZIP. Source code is inspected, never executed.
+            Bring in a React, TypeScript, or static HTML project. Source code is inspected, never executed.
           </p>
           <input
             ref={inputRef}
@@ -49,11 +49,35 @@ export function ImportProjectCard() {
             accept=".zip,application/zip"
             className="hidden"
             disabled={busy}
-            onChange={(event) => void importFile(event.target.files?.[0])}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void finishImport(() => importWebsiteZip(file));
+            }}
           />
           <Button size="sm" variant="outline" className="mt-3" disabled={busy} onClick={() => inputRef.current?.click()}>
             {busy ? <LoaderCircle className="mr-2 size-4 animate-spin" /> : <Upload className="mr-2 size-4" />}
-            {busy ? "Importing…" : "Choose project ZIP"}
+            Choose project ZIP
+          </Button>
+          <div className="mt-4 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            <Github className="size-3.5" /> Or import a public GitHub repository
+          </div>
+          <input
+            type="url"
+            value={repositoryUrl}
+            onChange={(event) => setRepositoryUrl(event.target.value)}
+            placeholder="https://github.com/owner/repository"
+            disabled={busy}
+            className="mt-2 h-9 w-full rounded-md border border-input bg-background px-3 text-xs outline-none focus:ring-2 focus:ring-ring"
+          />
+          <Button
+            size="sm"
+            variant="outline"
+            className="mt-2"
+            disabled={busy || !repositoryUrl.trim()}
+            onClick={() => void finishImport(() => importWebsiteFromGitHub(repositoryUrl))}
+          >
+            {busy ? <LoaderCircle className="mr-2 size-4 animate-spin" /> : <Github className="mr-2 size-4" />}
+            Import repository
           </Button>
           {message && (
             <p className={`mt-3 whitespace-pre-wrap text-xs ${error ? "text-destructive" : "text-muted-foreground"}`}>
@@ -61,7 +85,7 @@ export function ImportProjectCard() {
             </p>
           )}
           <p className="mt-2 text-[11px] text-muted-foreground">
-            Limits: 50 MB ZIP, 100 MB extracted, 5,000 files. React projects use the server Gemini key.
+            50 MB ZIP, 100 MB extracted, 5,000 files. Private repositories and GitHub subfolders are not supported yet. React imports use the server Gemini key.
           </p>
         </div>
       </div>
