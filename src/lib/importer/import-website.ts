@@ -1,6 +1,6 @@
 import { translateImportedTree, type ImportTranslationResult } from "./translate-imported-tree";
 import { buildImportAiContext, htmlToImportedTree } from "./source-analyzer";
-import { importedProjectSummary, readProjectZip, type ImportedProjectArchive } from "./zip-archive";
+import { readProjectZip, type ImportedProjectArchive } from "./zip-archive";
 
 export interface ProjectImportResult extends ImportTranslationResult {
   project: ImportedProjectArchive;
@@ -28,23 +28,19 @@ async function interpretReactProject(project: ImportedProjectArchive): Promise<u
 /** Imports a ZIP without executing its JavaScript, package scripts, or dependencies. */
 export async function importWebsiteZip(file: File): Promise<ProjectImportResult> {
   const project = await readProjectZip(file);
+  const needsAi = project.inspection.sourceFiles.length > 0 || project.inspection.styleFiles.length > 0;
   let elements: unknown[];
   let mode: ProjectImportResult["mode"];
-  if (project.htmlEntry) {
+  if (needsAi) {
+    elements = await interpretReactProject(project);
+    mode = "react-ai";
+  } else if (project.htmlEntry) {
     elements = htmlToImportedTree(project.htmlEntry);
     mode = "static-html";
   } else {
-    if (!project.inspection.sourceFiles.length) {
-      throw new Error("No HTML page or React/JavaScript source files were found. Include index.html or the src/app source folder.");
-    }
-    elements = await interpretReactProject(project);
-    mode = "react-ai";
+    throw new Error("No HTML page or React/JavaScript source files were found. Include index.html or the src/app source folder.");
   }
   const translated = translateImportedTree(elements);
-  if (translated.report.total === 0) {
-    throw new Error("The importer did not find any usable page elements.");
-  }
+  if (translated.report.total === 0) throw new Error("The importer did not find any usable page elements.");
   return { ...translated, project, mode };
 }
-
-export { importedProjectSummary };
