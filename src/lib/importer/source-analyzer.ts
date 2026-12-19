@@ -118,7 +118,8 @@ export function buildImportAiContext(project: ImportedProjectArchive): string {
     project: project.inspection,
     sourceSignals: signals.map(({ sourceExcerpt, ...signal }) => signal),
     sourceFiles: signals.slice(0, 20).map(({ path, sourceExcerpt }) => ({ path, source: sourceExcerpt })),
-    html: project.files.find((file) => /(^|\\/)(index\\.html)$/i.test(file.path))?.text?.slice(0, 12_000),\n    stylesheets: project.files
+    html: project.files.find((file) => file.path.toLowerCase().endsWith("index.html"))?.text?.slice(0, 12_000),
+    stylesheets: project.files
       .filter((file) => /\.(css|scss|sass|less)$/i.test(file.path) && file.text)
       .slice(0, 12)
       .map((file) => ({ path: file.path, source: (file.text || "").slice(0, 4_000) })),
