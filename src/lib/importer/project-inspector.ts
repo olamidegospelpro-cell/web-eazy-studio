@@ -108,55 +108,12 @@ export function inspectProjectFiles(input: unknown, packageManifest?: unknown): 
     warnings.push("package.json was not found. Framework and dependency detection are limited.");
   } else if (!packageRecord) {
     warnings.push("Package manifest metadata is unavailable.");
+  } else if (packageManifest !== undefined) {
+    const manifest = inspectPackageManifest(packageManifest);
+    projectName = manifest.projectName;
+    framework = manifest.framework;
+    dependencies = manifest.dependencies;
+    warnings.push(...manifest.warnings);
   } else {
-    // Manifest contents are parsed by inspectPackageManifest once text is supplied.
-    projectName = packagePath;
+    warnings.push("package.json was found, but its contents were not supplied for manifest analysis.");
   }
-
-  const tsCount = sourceFiles.filter((path) => /\.tsx?$/i.test(path)).length;
-  const jsCount = sourceFiles.filter((path) => /\.jsx?$/i.test(path)).length;
-  const language = tsCount && jsCount ? "mixed" : tsCount ? "typescript" : jsCount ? "javascript" : "unknown";
-  const entryCandidates = ["src/main.tsx", "src/main.jsx", "src/index.tsx", "src/index.jsx", "src/app.tsx", "app/page.tsx", "pages/index.tsx"]
-    .filter((candidate) => seen.has(candidate));
-
-  return {
-    projectName,
-    packageManager,
-    framework,
-    language,
-    entryCandidates,
-    sourceFiles,
-    styleFiles,
-    assetFiles,
-    routeFiles,
-    dependencies,
-    warnings,
-    fileCount: files.length,
-    totalBytes,
-  };
-}
-
-export function inspectPackageManifest(input: unknown): Pick<ProjectInspectionReport, "projectName" | "framework" | "dependencies" | "warnings"> {
-  const manifest = z.object({
-    name: z.string().optional(),
-    dependencies: z.record(z.string(), z.string()).optional(),
-    devDependencies: z.record(z.string(), z.string()).optional(),
-  }).passthrough().parse(input);
-  const dependencies = [...new Set([
-    ...Object.keys(manifest.dependencies ?? {}),
-    ...Object.keys(manifest.devDependencies ?? {}),
-  ])].sort();
-  const warnings: string[] = [];
-  const framework = detectFramework(manifest);
-  if (framework === "unknown") warnings.push("Could not confidently identify the React framework from package dependencies.");
-  return {
-    projectName: manifest.name?.slice(0, 120) || "Imported website",
-    framework,
-    dependencies,
-    warnings,
-  };
-}
-
-export function isInspectableTextFile(path: string, size: number): boolean {
-  return size <= IMPORT_LIMITS.maxTextFileBytes && textExtensions.test(path);
-}
