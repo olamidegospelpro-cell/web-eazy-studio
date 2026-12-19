@@ -44,3 +44,38 @@ export async function importWebsiteZip(file: File): Promise<ProjectImportResult>
   if (translated.report.total === 0) throw new Error("The importer did not find any usable page elements.");
   return { ...translated, project, mode };
 }
+
+export async function importWebsiteFromGitHub(repositoryUrl: string): Promise<ProjectImportResult> {
+  let parsed: URL;
+  try { parsed = new URL(repositoryUrl.trim()); }
+  catch { throw new Error("Enter a valid public GitHub repository URL."); }
+  if (parsed.hostname !== "github.com" || parsed.protocol !== "https:") {
+    throw new Error("Only public github.com repository URLs are supported.");
+  }
+  const parts = parsed.pathname.split("/").filter(Boolean);
+  if (parts.length < 2 || !/^[A-Za-z0-9_.-]+$/.test(parts[0]) || !/^[A-Za-z0-9_.-]+$/.test(parts[1])) {
+    throw new Error("Use a repository URL like https://github.com/owner/repository.");
+  }
+  const owner = parts[0];
+  const repository = parts[1].replace(/\.git$/i, "");
+  const requestedRef = parts[2] === "tree" ? parts[3] : undefined;
+  const metadataResponse = await fetch(`https://api.github.com/repos/${owner}/${repository}`, {
+    headers: { Accept: "application/vnd.github+json" },
+  });
+  if (!metadataResponse.ok) {
+    throw new Error(metadataResponse.status === 404
+      ? "Repository not found or it is private. This importer currently supports public GitHub repositories."
+      : `GitHub repository lookup failed (${metadataResponse.status}).`);
+  }
+  const metadata = await metadataResponse.json() as { default_branch?: string };
+  const ref = requestedRef || metadata.default_branch;
+  if (!ref) throw new Error("Could not determine the repository's default branch.");
+  const archiveResponse = await fetch(`https://api.github.com/repos/${owner}/${repository}/zipball/${encodeURIComponent(ref)}`, {
+    headers: { Accept: "application/vnd.github+json" },
+  });
+  if (!archiveResponse.ok) throw new Error(`GitHub could not provide the repository archive (${archiveResponse.status}).`);
+  const blob = await archiveResponse.blob();
+  if (blob.size > 50 * 1024 * 1024) throw new Error("Repository ZIP exceeds the 50 MB import limit.");
+  const archive = new File([blob], `${repository}.zip`, { type: "application/zip" });
+  return importWebsiteZip(archive);
+}
