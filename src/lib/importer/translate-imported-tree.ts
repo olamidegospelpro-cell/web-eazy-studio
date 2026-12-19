@@ -101,9 +101,9 @@ function nodeProps(element: ImportedElement, type: EditorNodeType): Record<strin
   if (type === "button" && element.attributes.href) props.href = safeUrl(element.attributes.href);
   if (type === "image") {
     props.src = safeUrl(element.attributes.src);
-    props.alt = element.attributes.alt || "";
+    props.alt = element.attributes.alt || "";\n    props.originalSrc = element.attributes["data-original-src"] || "";
   }
-  if (type === "video") props.src = element.attributes.src || "";
+  if (type === "video") props.src = safeUrl(element.attributes.src);
   if (type === "custom") {
     props.originalTag = element.tag;
     props.textPreview = text?.slice(0, 500) || "";
