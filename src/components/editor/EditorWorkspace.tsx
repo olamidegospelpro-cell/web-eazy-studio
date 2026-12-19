@@ -1,5 +1,6 @@
 import {
   useMemo,
+  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -23,12 +24,20 @@ import {
 import { editorStore, useEditorStore, createEditorNode, appendChild } from "@/lib/editor";
 import type { EditorBreakpoint, EditorNode, NodeId } from "@/lib/editor";
 import { EditorChrome } from "./EditorChrome";
+import { useProject } from "@/lib/project";
 
 const breakpointIcons = { desktop: Monitor, tablet: Tablet, mobile: Smartphone } as const;
 type Tool = "select" | "shape";
 
 export function EditorWorkspace() {
   const state = useEditorStore();
+  const project = useProject();
+  const activePage = project.bundle?.pages.find((page) => page.isHome) ?? project.bundle?.pages[0];
+
+  useEffect(() => {
+    if (!activePage || state.document.pageId !== activePage.id) return;
+    project.updatePage(activePage.id, { document: state.document });
+  }, [state.document, activePage?.id, project.updatePage]);
   const root = state.document.nodes[state.document.rootNodeId];
   const selected = state.selection.primaryNodeId;
   const nodes = state.document.nodes;
