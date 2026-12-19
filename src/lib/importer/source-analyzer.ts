@@ -91,8 +91,10 @@ export interface ReactSourceSignal {
 
 /** Static signal extraction only. This does not compile or execute imported React code. */
 export function analyzeReactSources(project: ImportedProjectArchive): ReactSourceSignal[] {
+  const entryPriority = new Map(project.inspection.entryCandidates.map((path, index) => [path, index]));
   return project.files
     .filter((file) => /\.(tsx?|jsx?)$/i.test(file.path) && file.text)
+    .sort((a, b) => (entryPriority.get(a.path) ?? 1_000) - (entryPriority.get(b.path) ?? 1_000))
     .slice(0, 250)
     .map((file) => {
       const source = file.text || "";
@@ -121,6 +123,7 @@ export function buildImportAiContext(project: ImportedProjectArchive): string {
     html: project.files.find((file) => file.path.toLowerCase().endsWith("index.html"))?.text?.slice(0, 12_000),
     stylesheets: project.files
       .filter((file) => /\.(css|scss|sass|less)$/i.test(file.path) && file.text)
+      .sort((a, b) => Number(/(index|global|app)\.(css|scss|sass|less)$/i.test(b.path)) - Number(/(index|global|app)\.(css|scss|sass|less)$/i.test(a.path)))
       .slice(0, 12)
       .map((file) => ({ path: file.path, source: (file.text || "").slice(0, 4_000) })),
     instruction: "Interpret the website as a visual page tree. Return safe JSON data only. Never execute source code. Preserve interactive or data-driven components as preserved component references rather than inventing static behaviour.",
