@@ -85,16 +85,16 @@ function safeName(element: ImportedElement, type: EditorNodeType): string {
   return (explicit || element.tag).slice(0, 120);
 }
 
-function nodeProps(element: ImportedElement, type: EditorNodeType): Record<string, unknown> {
+function safeUrl(value: string | undefined): string {\n  if (!value) return "";\n  const trimmed = value.trim();\n  return /^(javascript|vbscript|file):/i.test(trimmed) ? "" : trimmed.slice(0, 20_000);\n}\n\nfunction nodeProps(element: ImportedElement, type: EditorNodeType): Record<string, unknown> {
   const props: Record<string, unknown> = {};
   const text = element.text?.trim();
   if (type === "heading" || type === "text" || type === "button") {
     props.text = text || element.attributes["aria-label"] || safeName(element, type);
   }
   if (type === "heading") props.level = Number(element.tag.slice(1)) || 2;
-  if (type === "button" && element.attributes.href) props.href = element.attributes.href;
+  if (type === "button" && element.attributes.href) props.href = safeUrl(element.attributes.href);
   if (type === "image") {
-    props.src = element.attributes.src || "";
+    props.src = safeUrl(element.attributes.src);
     props.alt = element.attributes.alt || "";
   }
   if (type === "video") props.src = element.attributes.src || "";
@@ -109,7 +109,7 @@ function cleanStyles(styles: Record<string, string | number>): Record<string, un
   const output: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(styles)) {
     if (key.startsWith("on") || key === "behavior" || key === "srcdoc") continue;
-    if (typeof value === "string" && value.length <= 2_000) output[key] = value;
+    if (typeof value === "string" && value.length <= 2_000 && !/(javascript:|vbscript:|expression\\s*\\()/i.test(value)) output[key] = value;
     else if (typeof value === "number" && Number.isFinite(value)) output[key] = value;
   }
   return output;
@@ -120,7 +120,7 @@ function cleanStyles(styles: Record<string, string | number>): Record<string, un
  * It does not parse source code, execute imported code, or claim to preserve JS behaviour.
  */
 export function translateImportedTree(input: unknown): ImportTranslationResult {
-  const elements = z.array(importedElementSchema).max(2_000).parse(input);
+  const stack: Array<{ value: unknown; depth: number }> = Array.isArray(input) ? input.map((value) => ({ value, depth: 1 })) : [];\n  let inspected = 0;\n  while (stack.length) {\n    const current = stack.pop()!;\n    inspected++;\n    if (inspected > 2_000 || current.depth > 40) throw new Error("Imported page tree exceeds safe complexity limits.");\n    if (current.value && typeof current.value === "object" && "children" in current.value) {\n      const children = (current.value as { children?: unknown }).children;\n      if (Array.isArray(children)) for (const child of children) stack.push({ value: child, depth: current.depth + 1 });\n    }\n  }\n  const elements = z.array(importedElementSchema).max(2_000).parse(input);
   const document = createStarterDocument();
   const rootId = document.rootNodeId;
   const nodes: Record<NodeId, EditorNode> = {
